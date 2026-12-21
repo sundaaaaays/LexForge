@@ -517,10 +517,9 @@ private fun TappedWordCard(
             .padding(top = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (entry.levels.contains("phrase")) Tag("短语")
-        if (entry.levels.contains("tech")) Tag("技术")
-        if (entry.levels.contains("L1")) Tag("核心")
-        if (entry.levels.contains("L2")) Tag("专八")
+        val labels = entry?.let { levelLabels(it) } ?: emptyList()
+        for (t in labels.take(3)) Tag(t)
+        if (labels.size > 3) Tag("+${labels.size - 3}")
         Spacer(Modifier.weight(1f))
         Text(
             "完整词条 ›",

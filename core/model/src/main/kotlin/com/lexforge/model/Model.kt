@@ -16,7 +16,8 @@ data class Example(val en: String, val zh: String = "")
 
 /**
  * 一个词条。headword 是小写检索键，display 是展示形式（如 HTTP）。
- * levels: L1 / L2 / tech / cet4 / cet6 / ky / toefl / ielts / gre
+ * levels: 来自真实考试词表的等级码（JHS/SHS/CET4/CET6/TEM4/TEM8/KY/TOEFL/IELTS），
+ * 外加 L1(核心) / phrase / tech / EXAM_PHRASE 等属性标签。一个词可同时属于多个等级。
  */
 data class Entry(
     val headword: String,
@@ -34,7 +35,7 @@ data class Entry(
 
     val isTech: Boolean get() = levels.contains("tech")
 
-    /** 是否为常用词（用于 UI 上打"专八/高频"标签） */
+    /** 是否为高频核心词（跨多份考试词表出现） */
     val isCoreLevel: Boolean get() = levels.contains("L1")
 }
 

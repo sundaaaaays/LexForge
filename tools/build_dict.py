@@ -1,9 +1,13 @@
 """
-ECDICT + 技术术语表 → L2.lexd
+ECDICT + 考试词表 + 技术术语表 → L2.lexd
 
 用法:
   python tools/build_dict.py --ecdict data/raw/ecdict.csv \
-      --glossary data/tech/glossary.tsv --out app/src/main/assets/L2.lexd --limit 13000
+      --glossary data/tech/glossary.tsv --wordlists "<词汇表文件夹>" \
+      --out app/src/main/assets/L2.lexd
+
+等级标识一律来自 --wordlists 指定的真实考试词表，不再用 ECDICT 的 tag 近似；
+词表里出现但词典里没有的词与短语会自动补成独立词条（查漏补缺）。
 """
 from __future__ import annotations
 
@@ -16,8 +20,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from lexd import PackBuilder  # noqa: E402
+from wordlists import WordLists, level_codes_for, LEVEL_LABELS, PHRASE_LEVEL  # noqa: E402
 
+# 只用于 ECDICT 候选池的初筛，不再作为展示给用户的等级
 EXAM_TAGS = {"cet4", "cet6", "ky", "toefl", "ielts", "gre"}
+
+# 跨词表加权分达到该值，认定为「核心词」（L1 / 核心标签）
+CORE_SCORE = 12
 
 # 短语里允许出现的功能词（不在 13k 核心词表里也要放行）
 FUNC_WORDS = {
@@ -299,7 +308,20 @@ def read_glossary(path: Path):
 
 def build(args) -> None:
     glossary = {g["en"]: g for g in read_glossary(Path(args.glossary))}
-    print(f"[1/6] 术语表: {len(glossary)} 条")
+    print(f"[1/7] 术语表: {len(glossary)} 条")
+
+    wl = WordLists()
+    if args.wordlists:
+        wl.load(Path(args.wordlists))
+        print(f"[2/7] {wl.report()}")
+    else:
+        print("[2/7] 未指定 --wordlists，等级标识回退到 ECDICT 近似标签")
+
+    def exam_levels(w: str) -> list[str]:
+        """真实考试词表给出的等级；没有词表数据时退回 ECDICT 近似（仅兼容旧构建）"""
+        if wl.levels:
+            return level_codes_for(wl.levels.get(w, set()))
+        return []
 
     entries: dict[str, dict] = {}
     forms: dict[str, str] = {}
@@ -331,7 +353,8 @@ def build(args) -> None:
                 collins_n, f_frq, f_bnc = 0, 0, 0
             g = glossary.get(w)
             # 先做入选判断，避免为 70 万词条都解析释义（省内存也省时间）
-            if not (tags & EXAM_TAGS) and collins_n < 1 and g is None:
+            # 考试词表里出现的词无条件纳入候选池
+            if not (tags & EXAM_TAGS) and collins_n < 1 and g is None and w not in wl.defs:
                 continue
             freq = f_frq if f_frq > 0 else (f_bnc if f_bnc > 0 else 999999)
             if exchange.startswith("0:"):
@@ -340,12 +363,15 @@ def build(args) -> None:
             groups = parse_translation(translation, g["zh"] if g else "", g["pos"] if g else "")
             if not groups and not g:
                 continue
-            levels = ["L2"]
-            levels += sorted(tags & EXAM_TAGS)
+            # 等级：来自真实考试词表；L1=跨多份词表的高频核心词
+            levels = []
+            if wl.core_score.get(w, 0) >= CORE_SCORE or (not wl.levels and freq <= 8000):
+                levels.append("L1")
+            levels += exam_levels(w)
+            if not wl.levels:
+                levels += sorted(tags & EXAM_TAGS)
             if g:
                 levels.append("tech")
-            if freq <= 8000:
-                levels.insert(0, "L1")
 
             entries[w] = {
                 "hw": w,
@@ -365,40 +391,97 @@ def build(args) -> None:
                 if re.fullmatch(r"[a-z][a-z'\-]*", form):
                     forms[form] = w
 
-    print(f"[2/6] ECDICT 读入 {total} 行，有效词条 {len(entries)}")
+    print(f"[3/7] ECDICT 读入 {total} 行，有效词条 {len(entries)}")
+
+    # 词表 XLS 带音标，补 ECDICT 缺的音标
+    ipa_added = 0
+    for w, ipa in wl.ipa.items():
+        e = entries.get(w)
+        if e is not None and not e["ipa_uk"] and ipa:
+            e["ipa_uk"] = ipa
+            ipa_added += 1
 
     # 术语表里 ECDICT 没有的词，补成独立词条
     added = 0
     for en, g in glossary.items():
         if en in entries:
             continue
+        levels = ["tech"] + exam_levels(en)
         entries[en] = {
-            "hw": en, "disp": en, "ipa_uk": "", "ipa_us": "", "freq": 20000,
-            "levels": ["L2", "tech"],
+            "hw": en, "disp": en, "ipa_uk": wl.ipa.get(en, ""), "ipa_us": "", "freq": 20000,
+            "levels": levels,
             "groups": [{"p": g["pos"] or "技术", "senses": [{"d": g["zh"], "tag": "tech", "pri": 1}]}],
             "examples": [], "_tags": set(), "_collins": 0, "_gloss": True, "_note": g["note"],
         }
         added += 1
-    print(f"[3/6] 术语表补充 {added} 条")
 
-    # 选取 L2：考试标签 / 柯林斯星级 / 术语表，按词频排序取前 N
+    # ---- 查漏补缺：考试词表里有、ECDICT 里没有的词和短语 ----
+    filled = 0
+    filled_phrases = 0
+    for w in sorted(wl.defs):
+        if w in entries:
+            continue
+        defs = wl.best_defs(w, 3)
+        g = glossary.get(w)
+        groups = parse_translation("\n".join(defs), g["zh"] if g else "", g["pos"] if g else "")
+        if not groups:
+            continue
+        is_phrase = " " in w
+        levels = (["phrase"] if is_phrase else []) + exam_levels(w)
+        if wl.core_score.get(w, 0) >= CORE_SCORE:
+            levels.insert(0, "L1")
+        if g:
+            levels.append("tech")
+        entries[w] = {
+            "hw": w, "disp": w,
+            "ipa_uk": wl.ipa.get(w, ""), "ipa_us": "",
+            # 词表核心度越高，排序越靠前（越小越常用）
+            "freq": max(1, 30000 - wl.core_score.get(w, 0) * 500),
+            "levels": levels,
+            "groups": groups,
+            "examples": [],
+            "_tags": set(), "_collins": 0, "_gloss": bool(g), "_note": "",
+        }
+        filled += 1
+        if is_phrase:
+            filled_phrases += 1
+    print(f"[4/7] 术语表补充 {added} 条；词表补缺 {filled} 条（其中短语 {filled_phrases}）；音标补齐 {ipa_added} 条")
+
+    # 选取单词：考试标签 / 柯林斯星级 / 术语表 / 考试词表，按词频排序取前 N
     single = [e for e in entries.values() if " " not in e["hw"]]
-    picked = [e for e in single if (e["_tags"] & EXAM_TAGS) or e["_collins"] >= 1 or e["_gloss"]]
+    picked = [e for e in single if (e["_tags"] & EXAM_TAGS) or e["_collins"] >= 1
+              or e["_gloss"] or e["hw"] in wl.defs]
     picked.sort(key=lambda e: (e["freq"], e["hw"]))
-    if len(picked) > args.limit:
-        core = picked[:args.limit]
-    else:
-        core = picked
-    # 术语表词条强制保留
+    core = picked[:args.limit] if len(picked) > args.limit else picked
+    # 术语表词条、考试词表词条强制保留（查漏补缺是硬保证，不受 limit 截断）
     core_set = {e["hw"] for e in core}
     for e in single:
-        if e["_gloss"] and e["hw"] not in core_set:
+        if (e["_gloss"] or e["hw"] in wl.defs) and e["hw"] not in core_set:
             core.append(e)
             core_set.add(e["hw"])
     core.sort(key=lambda e: e["hw"])
 
     phrases = collect_phrases(args, core_set, glossary)
-    print(f"[4/6] 入选 L2 {len(core)} 条，短语 {len(phrases)} 条")
+
+    # 给已有短语打上真实等级；再追加词表里独有的短语
+    for p in phrases:
+        ex = exam_levels(p["hw"])
+        if ex:
+            p["levels"] = list(dict.fromkeys(p["levels"] + ex))
+    have = {p["hw"] for p in phrases}
+    for w in sorted(wl.defs):
+        if " " not in w or w in have:
+            continue
+        e = entries.get(w)
+        if e is None:
+            continue
+        item = {k: v for k, v in e.items() if not k.startswith("_")}
+        # ECDICT 候选池里的多词条目不带 phrase 标签，这里统一补上，
+        # 否则词条页 isPhrase 判定为 false，会错误显示「派生词 / 相关短语」区块
+        item["levels"] = list(dict.fromkeys(["phrase"] + item["levels"]))
+        phrases.append(item)
+        have.add(w)
+    print(f"[5/7] 入选单词 {len(core)} 条，短语 {len(phrases)} 条（含词表补缺 {filled_phrases} 条）")
 
     # 词 → 相关短语（供"take 的相关短语"这类入口使用）
     rel = build_relations(phrases, args.rel_cap)
@@ -446,23 +529,38 @@ def build(args) -> None:
         for chunk in iter(lambda: f.read(1 << 20), b""):
             src.update(chunk)
 
+    # srcHash 继续把考试词表也算进去，换词表能立刻反映到包指纹上
+    if args.wordlists:
+        for p in sorted(Path(args.wordlists).glob("*")):
+            if p.is_file() and p.suffix.lower() in (".csv", ".xls"):
+                src.update(p.name.encode("utf-8"))
+                src.update(p.read_bytes()[:1 << 20])
+
+    graded = sum(1 for e in all_entries if any(x in LEVEL_LABELS or x == PHRASE_LEVEL for x in e["levels"]))
     b = PackBuilder(entries=all_entries, forms=forms, deriv=deriv, rev=rev, rel=rel,
-                    pack_ver=20261027, src_hash=src.digest())
-    b.meta = {"name": "LexForge L2 (TEM-8 近似)", "source": "ECDICT + glossary",
-              "level": "L2", "core": str(len(core)), "phrases": str(len(phrases)),
-              "relWords": str(len(rel))}
+                    pack_ver=20261221, src_hash=src.digest())
+    b.meta = {
+        "name": "LexForge L2 + 考试等级标注",
+        "source": "ECDICT + 考试词表 + 技术术语表",
+        "wordlists": str(len(wl.counts)),
+        "levels": ",".join(f"{k}={v}" for k, v in LEVEL_LABELS.items()),
+        "graded": str(graded),
+        "core": str(len(core)), "phrases": str(len(phrases)),
+        "filled": str(filled), "relWords": str(len(rel)),
+    }
     blob = b.build()
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_bytes(blob)
-    print(f"[5/6] 写入 {out}  {len(blob)/1024/1024:.2f} MB  (词条 {len(all_entries)}, 变形 {len(forms)}, 派生 {len(deriv)}, 中文索引 {len(rev)}, 关联词 {len(rel)})")
-    print(f"[6/6] 完成")
+    print(f"[6/7] 写入 {out}  {len(blob)/1024/1024:.2f} MB  (词条 {len(all_entries)}, 带等级 {graded}, 变形 {len(forms)}, 派生 {len(deriv)}, 中文索引 {len(rev)}, 关联词 {len(rel)})")
+    print(f"[7/7] 完成")
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--ecdict", default="data/raw/ecdict.csv")
     ap.add_argument("--glossary", default="data/tech/glossary.tsv")
+    ap.add_argument("--wordlists", default="", help="考试词表文件夹（CSV + XLS）")
     ap.add_argument("--out", default="app/src/main/assets/L2.lexd")
     ap.add_argument("--limit", type=int, default=13000)
     ap.add_argument("--phrases", type=int, default=120000)

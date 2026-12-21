@@ -35,15 +35,44 @@ class LexiconLookupTest {
 
     @Test
     fun `inflected form resolves to lemma`() {
-        val r = lex.lookup("running")
-        assertTrue("running 应命中词形还原，实际=$r", r is com.lexforge.model.LookupResult.Inflected)
+        // v0.4.0 起 running 被考试词表收为独立词条（n. 运转 / adj. 连续的），
+        // 精确命中优先是正确行为；词形还原路径改用 went → go 验证
+        val r = lex.lookup("went")
+        assertTrue("went 应命中词形还原，实际=$r", r is com.lexforge.model.LookupResult.Inflected)
         val e = (r as com.lexforge.model.LookupResult.Inflected).entry
-        assertEquals("run", e.headword)
+        assertEquals("go", e.headword)
     }
 
     @Test
     fun `uppercase query works`() {
-        assertTrue(lex.lookup("RUNNING") is com.lexforge.model.LookupResult.Inflected)
+        assertTrue(lex.lookup("WENT") is com.lexforge.model.LookupResult.Inflected)
+    }
+
+    @Test
+    fun `wordlist fills missing words with real exam levels`() {
+        val r = lex.lookup("abacus")
+        assertTrue("词表补缺的 abacus 应精确命中，实际=$r", r is com.lexforge.model.LookupResult.Exact)
+        val e = (r as com.lexforge.model.LookupResult.Exact).entry
+        assertEquals(listOf("TEM8"), e.levels)
+        assertTrue(e.firstDef.contains("算盘"))
+    }
+
+    @Test
+    fun `a word carries every exam level it belongs to`() {
+        val r = lex.lookup("take")
+        assertTrue(r is com.lexforge.model.LookupResult.Exact)
+        val levels = (r as com.lexforge.model.LookupResult.Exact).entry.levels
+        assertTrue("take 应带多个真实等级，实际=$levels",
+            levels.containsAll(listOf("CET4", "CET6", "KY", "IELTS")))
+    }
+
+    @Test
+    fun `exam phrase is tagged as phrase`() {
+        val r = lex.lookup("a case in point")
+        assertTrue(r is com.lexforge.model.LookupResult.Exact)
+        val levels = (r as com.lexforge.model.LookupResult.Exact).entry.levels
+        assertTrue(levels.contains("phrase"))
+        assertTrue(levels.contains("EXAM_PHRASE"))
     }
 
     @Test

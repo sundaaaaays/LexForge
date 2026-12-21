@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,19 +35,45 @@ fun Tag(text: String) {
     )
 }
 
+/**
+ * 等级码 → 中文标签。顺序即难度/类别顺序，与 tools/wordlists.py 的 LEVEL_LABELS 一致。
+ * 后面的小写项是旧包的兼容映射，取到新包后不会再出现。
+ */
+private val LEVEL_ORDER = listOf(
+    "phrase" to "短语",
+    "tech" to "技术",
+    "L1" to "核心",
+    "JHS" to "初中",
+    "SHS" to "高中",
+    "CET4" to "四级",
+    "CET6" to "六级",
+    "TEM4" to "专四",
+    "TEM8" to "专八",
+    "KY" to "考研",
+    "TOEFL" to "托福",
+    "IELTS" to "雅思",
+    "EXAM_PHRASE" to "考纲词组",
+    "cet4" to "CET4", "cet6" to "CET6", "ky" to "考研",
+    "toefl" to "托福", "ielts" to "雅思", "gre" to "GRE",
+)
+
+/** 该词真实所属的等级标签（来自考试词表，多标签不合并、不取最高级） */
+fun levelLabels(entry: Entry): List<String> {
+    val set = entry.levels.toSet()
+    return LEVEL_ORDER.filter { it.first in set }.map { it.second }
+}
+
+/** 全部等级都显示，放不下自动换行——「准确」优先于「省地方」 */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun LevelTags(entry: Entry) {
-    val tags = buildList {
-        if (entry.levels.contains("phrase")) add("短语")
-        if (entry.levels.contains("tech")) add("技术")
-        if (entry.levels.contains("L1")) add("核心")
-        if (entry.levels.contains("L2")) add("专八")
-        for (t in listOf("cet4", "cet6", "ky", "toefl", "ielts", "gre")) {
-            if (entry.levels.contains(t)) add(t.uppercase())
-        }
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        for (t in tags.take(4)) Tag(t)
+fun LevelTags(entry: Entry, max: Int = Int.MAX_VALUE) {
+    val tags = levelLabels(entry)
+    val shown = if (tags.size > max) tags.take(max) + "+${tags.size - max}" else tags
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        for (t in shown) Tag(t)
     }
 }
 

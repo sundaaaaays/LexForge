@@ -3,10 +3,12 @@
 Android 离线词典 / 翻译 App，专为读英文技术文档优化。
 **零权限、零联网**：应用不声明 INTERNET 权限，所有查询与文字识别都在本机完成。
 
-当前 **v0.3.2**：查词 + 12 万短语库 + 派生词族 + 拍照取词（点词即查 / 改词 / 精确框选 / 双指缩放）+ 日间夜间主题 + 应用图标。翻译引擎尚未接入。
+当前 **v0.4.0**：查词 + 12.1 万短语库 + **10 类真实考试等级标注** + 派生词族 + 拍照取词（点词即查 / 改词 / 精确框选 / 双指缩放）+ 日间夜间主题。翻译引擎尚未接入。
+
+等级标注来自 20 份考试词表（初中 / 高中 / 四级 / 六级 / 专四 / 专八 / 考研 / 托福 / 雅思 / 四六级核心词组），**一个词同时属于几个考试就标几个**，不再用「考试标签 + 词频」近似冒充专八。
 
 [![Release](https://img.shields.io/github/v/release/sundaaaaays/LexForge?color=2f9463&label=release)](https://github.com/sundaaaaays/LexForge/releases/latest)
-[![APK](https://img.shields.io/badge/APK-19MB-17563a)](https://github.com/sundaaaaays/LexForge/raw/main/dist/lexforge-0.3.2-release-arm64.apk)
+[![APK](https://img.shields.io/badge/APK-20MB-17563a)](dist/lexforge-0.4.0-release-arm64.apk)
 [![License](https://img.shields.io/badge/code-MIT-blue)](LICENSE)
 
 ---
@@ -15,7 +17,7 @@ Android 离线词典 / 翻译 App，专为读英文技术文档优化。
 
 | 文件 | 大小 | 适用 |
 | --- | --- | --- |
-| [`lexforge-0.3.2-release-arm64.apk`](https://github.com/sundaaaaays/LexForge/raw/main/dist/lexforge-0.3.2-release-arm64.apk) | **19 MB** | 绝大多数手机（arm64-v8a，Android 8.0+） |
+| [`lexforge-0.4.0-release-arm64.apk`](dist/lexforge-0.4.0-release-arm64.apk) | **20 MB** | 绝大多数手机（arm64-v8a，Android 8.0+） |
 | [Releases 页](https://github.com/sundaaaaays/LexForge/releases/latest) | — | 每个版本的安装包与变更说明 |
 
 安装：手机浏览器打开链接 → 下载 → 允许「安装未知来源应用」→ 安装。
@@ -33,13 +35,17 @@ Android 离线词典 / 翻译 App，专为读英文技术文档优化。
 | --- | --- | --- |
 | ![点词](docs/screens/22-ocr-long-word.png) | ![夜间](docs/screens/21-entry-dark.png) | ![图标](docs/screens/18-icon.png) |
 
+| 考试等级标注（abandon 属于 9 类考试） | 词表补缺（abacus 原先「未收录」） |
+| --- | --- |
+| ![等级](docs/screens/23-levels-abandon.png) | ![补缺](docs/screens/24-filled-abacus.png) |
+
 ---
 
 ## 现在能做什么
 
 | 能力 | 状态 | 说明 |
 | --- | --- | --- |
-| 离线查词 | ✅ | `.lexd` 包 + mmap + 前压缩块索引，JVM 实测 P95 **0.023ms** |
+| 离线查词 | ✅ | `.lexd` 包 + mmap + 前压缩块索引，JVM 实测 P95 **0.064ms** |
 | 短语库 | ✅ | **12 万条** 2~4 词短语，全部带中文释义 |
 | 词→短语关联 | ✅ | 查 `take` → 「相关短语 80 条」，`take up/off/out/on/in/over…` 按常用度排序 |
 | 短语全列表 | ✅ | 词条页「查看全部 →」进入独立页，列出该词全部关联短语 |
@@ -59,20 +65,22 @@ Android 离线词典 / 翻译 App，专为读英文技术文档优化。
 
 ---
 
-## 实测结果（v0.3.2）
+## 实测结果（v0.4.0）
 
 | 项 | 结果 |
 | --- | --- |
-| 词条总数 | **133,079**（单词 13,079 + 短语 120,000） |
-| 变形表 / 派生表 | 23,350 / 2,472 |
-| 中文索引 | 28,672 |
-| 词→短语关联 | 7,761 个词，177,890 条关联（每词最多 80 条） |
-| 词库包体积 | **6.55 MB**（v0.1 无短语时 1.19MB） |
-| 查词 P95 | **0.023 ms** |
-| 端到端查询均值 | **0.286 ms**（含未命中、纠错、拆词路径） |
-| 单测 | **38 个全绿**（morph 13 / dict 9 / search 16） |
+| 词条总数 | **137,886**（单词 16,785 + 短语 121,101） |
+| **带真实考试等级** | **17,528**（词表 17,601 条，零遗漏） |
+| 词表补缺 | 1,155 条新建词条；另有 1,101 条词表短语并入短语库 |
+| 变形表 / 派生表 | 25,133 / 3,318 |
+| 中文索引 | 33,687 |
+| 词→短语关联 | 8,176 个词，179,780 条关联（每词最多 80 条） |
+| 词库包体积 | **7.08 MB**（v0.3.2 为 6.72MB） |
+| 查词 P95 | **0.064 ms** |
+| 端到端查询均值 | **0.415 ms**（含未命中、纠错、拆词路径） |
+| 单测 | **46 个全绿**（morph 18 / dict 9 / search 19） |
 | 权限 | **0 个**（无 INTERNET / CAMERA / 存储） |
-| release APK | **19 MB**（arm64，含 OCR）；**7.8 MB**（不含 OCR） |
+| release APK | **20 MB**（arm64，含 OCR）；约 8 MB（不含 OCR） |
 
 ### 截图
 
@@ -100,13 +108,13 @@ Android 离线词典 / 翻译 App，专为读英文技术文档优化。
 
 | 组成 | 体积 | 说明 |
 | --- | --- | --- |
-| 词库包（12 万短语） | 6.55 MB | 占 APK 约 1/3 |
+| 词库包（13.8 万词条） | 7.08 MB | 占 APK 约 1/3 |
 | 应用代码 + Compose + 资源 | ≈ 1.3 MB | R8 后 |
 | **release 无 OCR（arm64）** | **7.8 MB** | 只有查词与短语 |
 | ML Kit OCR 原生库 | +9.5 MB | `libmlkit_google_ocr_pipeline.so`（arm64） |
 | OCR 模型资源 | +1.0 MB | tflite / lstm 模型 |
 | OCR 相关代码（dex，R8 后） | +0.7 MB | ML Kit 依赖已被大幅裁剪 |
-| **release 含 OCR（arm64）** | **19 MB** | 完整功能 |
+| **release 含 OCR（arm64）** | **20 MB** | 完整功能 |
 
 **结论：拍照取词让 APK 从 7.8MB 涨到 19MB（+11.2MB），是短语库（+5.4MB）的两倍。**
 
@@ -120,7 +128,7 @@ Android 离线词典 / 翻译 App，专为读英文技术文档优化。
 
 | 方案 | 体积 | 代价 |
 | --- | --- | --- |
-| **A. 单包全功能（当前）** | 19 MB | 简单，装完即用 |
+| **A. 单包全功能（当前）** | 20 MB | 简单，装完即用 |
 | **B. 分两个包**：标准包 7.8MB / 完整包 19MB，同签名可覆盖安装 | 用户自选 | 商店要写清差异，避免"装了标准包发现不能拍照" |
 | C. 换 ML Kit 非捆绑版（走 GMS 下载模型） | 8~9 MB | 首次使用必须联网由 GMS 下载 ~20MB，且必须装 GMS；破坏"零联网"承诺 |
 
@@ -153,7 +161,7 @@ Android 离线词典 / 翻译 App，专为读英文技术文档优化。
 ```bash
 make fetch-dict  # 下载 ecdict.csv（66MB，带断点续传）
 make dict        # 生成词库包 L2.lexd（约 15 秒）
-make test        # 43 个单测（纯 JVM，不需要设备）
+make test        # 46 个单测（纯 JVM，不需要设备）
 make apk         # debug APK（arm64 + x86_64）
 make release     # release APK（仅 arm64，R8 后约 19MB）
 ```
@@ -161,7 +169,14 @@ make release     # release APK（仅 arm64，R8 后约 19MB）
 环境要求：**JDK 17**（不要用 21+，AGP 8.7 未适配）、Android SDK Platform 35 + Build-Tools 35.0.0、Python 3.10+。
 `local.properties` 里写 `sdk.dir=<你的 SDK 路径>`（已 gitignore）。
 
-`make dict` 依赖 `data/raw/ecdict.csv`（ECDICT，MIT，仓库不附带 66MB 原始数据）：
+`make dict` 依赖两份不在仓库里的输入：
+
+- `data/raw/ecdict.csv`（ECDICT，MIT，66MB 原始数据）
+- `data/wordlists/`（20 份考试词表，6.4MB）——**等级标注与查漏补缺的数据源**。
+  `Makefile` 会自动检测该目录，存在就带 `--wordlists`，不存在仍能构建、只是等级回退。
+  这些词表来自网盘分享包，授权状况未确认，所以本地保留但 `.gitignore` 排除。
+
+下载 ECDICT：
 
 ```bash
 cd data/raw && bash fetch.sh
@@ -221,6 +236,32 @@ ECDICT 里有 36.7 万条多词条目，但质量参差（含大量专名、歌�
 5. OCR 用 ML Kit bundled 版，代价是 +22MB —— 这是 v0.2 最大的一笔体积支出
 
 ---
+
+## 考试等级标注（v0.4.0）
+
+之前包里的 `L2` 标签叫「专八」，其实是「ECDICT 考试标签 + 词频」近似选出来的 13k 词，**不等于专八大纲**。现在改成从真实词表读取：
+
+| 等级码 | 显示 | 收录词数 | 主要来源 |
+| --- | --- | --- | --- |
+| `TEM8` | 专八 | 8,808 | 专八.csv |
+| `TOEFL` | 托福 | 7,224 | 托福核心.csv / 托福高频核心.csv |
+| `IELTS` | 雅思 | 6,913 | 雅思加强版.csv / 雅思高频核心.csv |
+| `KY` | 考研 | 6,562 | 考研词汇.csv / 硕士研究生英语词汇.csv / 考研核心词汇.csv |
+| `CET6` | 六级 | 6,115 | CET-6.xls / CET-6高频词汇+短语.csv / 六级核心词汇.csv |
+| `TEM4` | 专四 | 5,458 | 专四.csv |
+| `CET4` | 四级 | 5,230 | CET-4.xls / CET-4必背2000.csv / 四级核心词汇.csv |
+| `SHS` | 高中 | 3,413 | 高中英语.csv |
+| `JHS` | 初中 | 2,686 | 初中词汇.csv |
+| `EXAM_PHRASE` | 考纲词组 | 1,891 | 四六级核心词组.csv |
+
+规则说明：
+
+- **完整大纲与核心/高频表都贡献等级**（这些表代表该考试的备考范围）；轻量版只贡献「核心度」权重，不单独标等级。
+- **多标签而非取最高级**：`abandon` 同时标 `初中 高中 四级 六级 专四 专八 考研 托福 雅思`，`take` 标 `高中 四级 六级 考研 托福 雅思`。这是事实，不是推断。
+- `L1`（核心）不再是词频前 8,000，而是**跨词表加权分 ≥12** 的词——出现在越多份词表里越核心。
+- 词条页的标签栏改成 `FlowRow`，放不下自动换行，**不截断**；OCR 卡片空间有限，显示前 3 个 + 数量。
+
+构建期由 `tools/wordlists.py` 负责加载 20 份 CSV/XLS，输出 `levels` / `defs` / `core_score` 三张表；等级随词条写进 LEXD 的 `levels` 字段，**格式没变**，Kotlin 侧只需扩展标签映射。
 
 ## 词库是怎么补齐"查不到"的
 
@@ -296,6 +337,7 @@ ECDICT 里有 36.7 万条多词条目，但质量参差（含大量专名、歌�
 ## 许可与数据来源
 
 - 词典数据：ECDICT（MIT），释义经本项目重排
+- 考试等级与补词：20 份考试词表（网盘分享包，来源与授权未确认；**源文件未入库**，等级标注结果随 `L2.lexd` 分发）
 - 技术术语表：自建
 - OCR：Google ML Kit Text Recognition（bundled），遵循其许可
 - 翻译模型（v0.3 引入）：Helsinki-NLP/opus-mt（CC BY 4.0）

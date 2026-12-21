@@ -218,7 +218,7 @@ private fun EmptyState(
         SectionTitle("试试这些")
         TipRow("技术词", "idempotent · backpressure · deprecated")
         TipRow("动词看短语", "take → 80 条相关短语，可展开全部")
-        TipRow("变形与派生", "running → run；unaffordable → affordable")
+        TipRow("变形与派生", "went → go；unaffordable → affordable")
         TipRow("源码标识符", "getUserById → get / User / By / Id")
         TipRow("中文反查", "「幂等」「竞态」「分片」→ 英文对应词")
     }

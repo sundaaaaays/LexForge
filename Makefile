@@ -4,8 +4,10 @@
 # Windows 上 make 里如果找不到 python，指定一次即可：
 #   make dict PY="C:/path/to/python.exe"
 
-PY     ?= python
-GRADLE ?= ./gradlew
+PY        ?= python
+GRADLE    ?= ./gradlew
+# 考试词表目录（本地，不入库；换机器时把 20 份 CSV/XLS 放这里）
+WORDLISTS ?= data/wordlists
 
 .PHONY: help fetch-dict dict inspect test apk release install clean all
 
@@ -25,6 +27,7 @@ fetch-dict:
 dict:
 	$(PY) tools/build_dict.py --ecdict data/raw/ecdict.csv \
 		--glossary data/tech/glossary.tsv \
+		$(if $(wildcard $(WORDLISTS)/*.csv),--wordlists $(WORDLISTS)) \
 		--out app/src/main/assets/L2.lexd --limit 13000
 
 inspect:

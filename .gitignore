@@ -13,11 +13,11 @@ hs_err_pid*.log
 replay_pid*.log
 core.*.log
 
-# 安装包：默认忽略，但保留 dist/ 下的发布产物，
-# 让 README 里的 raw 下载链接可用
+# 安装包：默认忽略，但保留 dist/ 下的 release 发布产物，
+# 让 README 里的 raw 下载链接可用；debug 包 39MB 不入库
 *.apk
 *.aab
-!dist/*.apk
+!dist/*-release*.apk
 
 # 原始词库数据体积大（ECDICT 66MB），不入库；
 # 用 data/raw/fetch.sh 或 make fetch-dict 拉取
@@ -33,7 +33,14 @@ coverage/
 # Kotlin 编译期错误快照
 .kotlin/
 
+# 考试词表源文件：来源是网盘分享包，授权状况未确认，
+# 本地保留以便复现构建，但不公开推送。确认授权后再取消忽略。
+data/wordlists/
+
 # 本地临时凭据（切勿入库）
 .token
 .gh_token
 *.token
+
+# WorkBuddy 媒体编辑元数据
+*.miora
