@@ -453,13 +453,24 @@ def build(args) -> None:
               or e["_gloss"] or e["hw"] in wl.defs]
     picked.sort(key=lambda e: (e["freq"], e["hw"]))
     core = picked[:args.limit] if len(picked) > args.limit else picked
-    # 术语表词条、考试词表词条强制保留（查漏补缺是硬保证，不受 limit 截断）
+
+    # 「有考试等级价值」的词一律强制保留，不受 --limit 按词频截断。
+    # 曾因 limit=13000 截掉约 5,203 条低频考试词（abbreviation / abstruse / academia…），
+    # 这些词恰恰是专八/考研阅读里会遇到的。limit 从此只是内存/体积安全阀，不是筛选口径。
+    def must_keep(e: dict) -> bool:
+        return bool(e["_gloss"] or e["hw"] in wl.defs
+                    or (e["_tags"] & EXAM_TAGS) or e["_collins"] >= 1)
+
     core_set = {e["hw"] for e in core}
+    rescued = 0
     for e in single:
-        if (e["_gloss"] or e["hw"] in wl.defs) and e["hw"] not in core_set:
+        if must_keep(e) and e["hw"] not in core_set:
             core.append(e)
             core_set.add(e["hw"])
+            rescued += 1
     core.sort(key=lambda e: e["hw"])
+    if rescued:
+        print(f"      --limit={args.limit} 截断后强制捞回 {rescued} 条考试/核心词")
 
     phrases = collect_phrases(args, core_set, glossary)
 
@@ -562,7 +573,9 @@ def main() -> None:
     ap.add_argument("--glossary", default="data/tech/glossary.tsv")
     ap.add_argument("--wordlists", default="", help="考试词表文件夹（CSV + XLS）")
     ap.add_argument("--out", default="app/src/main/assets/L2.lexd")
-    ap.add_argument("--limit", type=int, default=13000)
+    # 默认必须 >= ECDICT 中符合入选条件的 18,203 条，否则会按词频截断低频考试词；
+    # 且 must_keep() 已保证考试标签/星级/词表词不受截断，这里纯粹是安全阀
+    ap.add_argument("--limit", type=int, default=25000)
     ap.add_argument("--phrases", type=int, default=120000)
     ap.add_argument("--rel-cap", type=int, default=80)
     build(ap.parse_args())

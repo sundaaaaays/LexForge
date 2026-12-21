@@ -28,7 +28,7 @@ dict:
 	$(PY) tools/build_dict.py --ecdict data/raw/ecdict.csv \
 		--glossary data/tech/glossary.tsv \
 		$(if $(wildcard $(WORDLISTS)/*.csv),--wordlists $(WORDLISTS)) \
-		--out app/src/main/assets/L2.lexd --limit 13000
+		--out app/src/main/assets/L2.lexd
 
 inspect:
 	$(PY) tools/inspect_pack.py app/src/main/assets/L2.lexd
